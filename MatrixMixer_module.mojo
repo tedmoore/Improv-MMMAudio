@@ -1,10 +1,26 @@
 from mmm_audio import *
 
+struct ASRLin(Copyable, Movable):
+    var value: Float64
+    var increment: Float64
+
+    def __init__(out self, sr: Float64, ramp_time: Float64):
+        self.value = 0.0
+        self.increment = 1.0 / (sr * ramp_time)
+    
+    def next(mut self, gate: Bool) -> Float64:
+        if gate:
+            self.value += self.increment
+        else:
+            self.value -= self.increment
+        self.value = clamp(self.value, 0.0, 1.0)
+        return self.value
+
 struct InstrumentMatrixMixer(Movable, Copyable):
     var inputs: List[MFloat[2]]
     var input_reaches_output: List[Bool]
     var num_outputs: Int
-    var coeff_envs: List[ASREnv]
+    var coeff_envs: List[ASRLin]
     var coeff_bools: List[Bool]
     var reaches_speakers_tmp: List[Bool]
     var output_to_downstream_input: List[Int]  # maps output_idx -> input_idx that receives it (-1 if none/speakers)
@@ -14,7 +30,7 @@ struct InstrumentMatrixMixer(Movable, Copyable):
         self.inputs = List[MFloat[2]](length=num_inputs, fill=0.0)
         self.input_reaches_output = List[Bool](length=num_inputs, fill=False)
         self.num_outputs = num_outputs
-        self.coeff_envs = List[ASREnv](length=self.num_outputs * num_inputs, fill=ASREnv(world))
+        self.coeff_envs = List[ASRLin](length=self.num_outputs * num_inputs, fill=ASRLin(world[].sample_rate, 0.03))
         self.coeff_bools = List[Bool](length=self.num_outputs * num_inputs, fill=False)
         self.reaches_speakers_tmp = List[Bool](length=num_inputs, fill=False)
         self.output_to_downstream_input = output_to_downstream_input.copy()
@@ -74,7 +90,7 @@ struct InstrumentMatrixMixer(Movable, Copyable):
         out = MFloat[2](0.0)
         for i in range(len(self.inputs)):
             gate = self.coeff_bools[self.io_to_idx(i, output_index)]
-            out += self.inputs[i] * self.coeff_envs[self.io_to_idx(i, output_index)].next(0.03,1,0.03,gate)
+            out += self.inputs[i] * self.coeff_envs[self.io_to_idx(i, output_index)].next(gate)
         return out
 
     def get_output_check_used(mut self, o_idx: Int, i_idx: Int) -> Tuple[MFloat[2], Bool]:

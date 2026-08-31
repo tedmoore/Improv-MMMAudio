@@ -258,19 +258,15 @@ struct BoolControl(Movable,Copyable):
         self.include_in_gui = include_in_gui
 
 struct EnvBoolControl(Movable,Copyable):
-    var world: World
     var boolcontrol: BoolControl
-    var env: ASREnv
-    var ramp_time: Float64
+    var env: ASRLin
 
     def __init__(out self, world: World, default: Bool = False, ramp_time: Float64 = 0.03, include_in_gui: Bool = True):
-        self.world = world
         self.boolcontrol = BoolControl(default, include_in_gui)
-        self.ramp_time = ramp_time
-        self.env = ASREnv(self.world)
+        self.env = ASRLin(world[].sample_rate, ramp_time)
 
     def next(mut self) -> Float64:
-        return self.env.next(self.ramp_time,1.0,self.ramp_time,self.boolcontrol.v)
+        return self.env.next(gate=self.boolcontrol.v)
 
 struct TrigControl(Movable,Copyable):
     var v: Bool

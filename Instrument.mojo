@@ -161,23 +161,23 @@ struct ModuleWrapper[T:Modulable,keep_running:Bool=False](Movable, Copyable):
     var vol: LagFloat64Control
     var mix: LagFloat64Control
     var bypass: BoolControl
-    var bypass_env: ASREnv
+    var bypass_env: ASRLin
     var stop: BoolControl
-    var stop_env: ASREnv
+    var stop_env: ASRLin
     var matrix_mixer_indicates_being_used: Bool
-    var matmix_env: ASREnv
+    var matmix_env: ASRLin
 
     def __init__(out self, world: World, var module: Self.T):
         self.world = world
         self.vol = LagFloat64Control(self.world,0.0, 0.03, -130.0, 0, 8)
         self.mix = LagFloat64Control(self.world,1.0, 0.03, 0, 1)
         self.bypass = BoolControl(False)
-        self.bypass_env = ASREnv(self.world)
+        self.bypass_env = ASRLin(self.world[].sample_rate, 0.03)
         self.stop = BoolControl(False)
-        self.stop_env = ASREnv(self.world)
+        self.stop_env = ASRLin(self.world[].sample_rate, 0.03)
         self.module = module^
         self.matrix_mixer_indicates_being_used = False
-        self.matmix_env = ASREnv(self.world)
+        self.matmix_env = ASRLin(self.world[].sample_rate, 0.03)
 
     def next_from_matmix(mut self, input: Tuple[MFloat[2],Bool], mut cr: ControlsRegistry) -> MFloat[2]:
         self.matrix_mixer_indicates_being_used = input[1]
@@ -192,9 +192,9 @@ struct ModuleWrapper[T:Modulable,keep_running:Bool=False](Movable, Copyable):
 
         input = sanitize(input)
 
-        stop_env: Float64 = self.stop_env.next(0.03,1.0,0.03,gate=not self.stop.v)
-        bypass_env: Float64 = self.bypass_env.next(0.03,1.0,0.03,gate=not self.bypass.v)
-        matmix_env: Float64 = self.matmix_env.next(0.03,1.0,0.03,gate=not self.matrix_mixer_indicates_being_used)
+        stop_env: Float64 = self.stop_env.next(gate=not self.stop.v)
+        bypass_env: Float64 = self.bypass_env.next(gate=not self.bypass.v)
+        matmix_env: Float64 = self.matmix_env.next(gate=not self.matrix_mixer_indicates_being_used)
         mixv = self.mix.next()
         volv = self.vol.next()
 

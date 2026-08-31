@@ -158,6 +158,7 @@ struct Benjolin(Modulable):
         # return output * 0.4
 
 struct Chorus(Modulable):
+    comptime interpolation: Interp = Interp.quad
     comptime num_delays: Int = 12
     comptime maxdepth: Float64 = 0.2
     comptime maxpredelay: Float64 = 1
@@ -167,7 +168,7 @@ struct Chorus(Modulable):
     var depth: LagFloat64Control
     var phasedif: Float64Control
     # var ch: ControlsHandler
-    var delays: List[Delay[2,Interp.cubic]]
+    var delays: List[Delay[2,Self.interpolation]]
     var lfos: List[Osc[2]]
     var rands: List[MFloat[2]]
 
@@ -177,12 +178,12 @@ struct Chorus(Modulable):
         self.speed = Float64Control(0.05, 0.01, 0.1)
         self.depth = LagFloat64Control(self.world,0.1, 0.03,0.01, Self.maxdepth)
         self.phasedif = Float64Control(0.5, 0, 1)
-        self.delays = List[Delay[2,Interp.cubic]]()
+        self.delays = List[Delay[2,Self.interpolation]]()
         self.lfos = List[Osc[2]]()
         self.rands = List[MFloat[2]]()
 
         for _ in range(Self.num_delays):
-            self.delays.append(Delay[2,Interp.cubic](self.world,Self.maxdepth + Self.maxpredelay + 0.1))#extra 0.1 seconds for safety?
+            self.delays.append(Delay[2,Self.interpolation](self.world,Self.maxdepth + Self.maxpredelay + 0.1))#extra 0.1 seconds for safety?
             self.lfos.append(Osc[2](self.world))
             self.rands.append(MFloat[2](random_float64(0.94,1.06),random_float64(0.94,1.06)))
     
@@ -332,7 +333,7 @@ struct Stutter(Modulable):
     var world: World
     # var ch: ControlsHandler
     var hold: BoolControl
-    var hold_env: ASREnv
+    var hold_env: ASRLin
     var buffer: SIMDCircleBuffer[2]
     var phs: Phasor[1]
     var trand: TRand[]
@@ -345,7 +346,7 @@ struct Stutter(Modulable):
         self.world = world
         # self.ch = ControlsHandler(self.world,"stutter")
         self.hold = BoolControl(False)
-        self.hold_env = ASREnv(self.world)
+        self.hold_env = ASRLin(self.world[].sample_rate, 0.03)
         self.buffer = SIMDCircleBuffer[2](self.world, Self.bufferdur)
         self.phs = Phasor[1](self.world)
         self.trand = TRand[]()
@@ -360,7 +361,7 @@ struct Stutter(Modulable):
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
 
-        hold_env = self.hold_env.next(0.03,1.0,0.03,self.hold.v)
+        hold_env = self.hold_env.next(self.hold.v)
 
         self.loop_dur_secs = linlin(pow(self.trand.next(0,1,self.hold.v),self.randomness_pow_warp.v),0,1,self.min_loop_dur_secs,self.max_loop_dur_secs)
 
@@ -443,7 +444,7 @@ struct SpecFreeze(Modulable):
     var world: World
     var fftp: FFTProcess[SpecFreezeWindow[Self.window_size],ifft=True,input_window_shape=WindowType.hann,output_window_shape=WindowType.hann]
     var freeze: BoolControl
-    var asr: ASREnv
+    var asr: ASRLin
 
     def get_namespace(self) -> String:
         return "specfreeze"
@@ -457,13 +458,13 @@ struct SpecFreeze(Modulable):
                 input_window_shape=WindowType.hann,
                 output_window_shape=WindowType.hann
             ](self.world,process=SpecFreezeWindow[Self.window_size](self.world),window_size=Self.window_size,hop_size=Self.hop_size)
-        self.asr = ASREnv(self.world)
+        self.asr = ASRLin(self.world[].sample_rate, 0.03)
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
 
         self.fftp.get_process().freeze_gate = self.freeze.v
     
-        env = self.asr.next(0.01, 1.0, 0.01, self.freeze.v, 1.0)
+        env = self.asr.next(self.freeze.v)
         freeze = self.fftp.next_stereo(input)
         return select(env, input, freeze)
 
@@ -864,8 +865,8 @@ struct FIN(Modulable):
     var ds: Downsampler[2,Self.times_oversampling]
 
     var mask_prob: Float64Control
-    var onsets: SpectralFluxOnsets
-    var mask_env: ASREnv
+    var onsets: OnsetDetection
+    var mask_env: ASRLin
     var mask_bool: Bool
     var rbd: RisingBoolDetector[]
 
@@ -894,9 +895,9 @@ struct FIN(Modulable):
         self.initialized = False
 
         self.mask_prob = Float64Control(0.0, 0.0, 1.0)
-        self.onsets = SpectralFluxOnsets(self.world,window_size=Self.hop_size * 2,hop_size=Self.hop_size,filter_size=5)
-        self.onsets.min_slice_len = 0.05
-        self.mask_env = ASREnv(self.world)
+        self.onsets = OnsetDetection(self.ds_world)
+        self.onsets.debounce = 0.05
+        self.mask_env = ASRLin(self.world[].sample_rate,0.03)
         self.mask_bool = False
         self.rbd = RisingBoolDetector[]()
 
@@ -905,7 +906,7 @@ struct FIN(Modulable):
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
 
         if not self.initialized:
-            cr.register("fin.onset_thresh", self.onsets.thresh)
+            cr.register("fin.onset_thresh", self.onsets.threshold)
             for o in range(Self.n_integrators):
                 cr.register("fin.freq."+String(o), self.ffreqs[o])
                 cr.register("fin.q."+String(o), self.qs[o])
@@ -963,7 +964,7 @@ struct FIN(Modulable):
 
         # output = self.delay.next(output, Self.delaysamps)
             
-        output *= self.mask_env.next(0.01, 1.0, 0.01, not self.mask_bool)
+        output *= self.mask_env.next(not self.mask_bool)
         # output *= Float64(not self.mask_bool)
 
         return output
@@ -974,7 +975,7 @@ struct LPFilter(Modulable):
     var q: Float64Control
     var filter: SVF[2]
     var use_lfo: BoolControl
-    var use_lfo_env: ASREnv
+    var use_lfo_env: ASRLin
     var lfo_freq: Float64Control
     var lfo: Osc[]
     # var lag: Lag[]
@@ -990,14 +991,14 @@ struct LPFilter(Modulable):
         self.use_lfo = BoolControl(True)
         self.lfo_freq = Float64Control(7,0.2,23.0, 2)
         self.lfo = Osc[](self.world)
-        self.use_lfo_env = ASREnv(self.world)
+        self.use_lfo_env = ASRLin(self.world[].sample_rate, 0.03)
         # self.lag = Lag[](self.world, 0.01)
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
         
         lfo_val = self.lfo.next(self.lfo_freq.v,0,self.use_lfo.v)
 
-        use_lfo_env = self.use_lfo_env.next(0.03, 1.0, 0.03, self.use_lfo.v)
+        use_lfo_env = self.use_lfo_env.next(self.use_lfo.v)
 
         cutoff = select(use_lfo_env, self.cutoff.v, linlin(lfo_val, -1.0, 1.0, self.cutoff.v, self.cutoff.max))
 
@@ -1271,7 +1272,7 @@ struct ChromaSusWindow[n_chroma: Int](FFTProcessable):
     var lag_chroma: Lags[Self.n_chroma]
     var audio_lag_chroma: Lags[Self.n_chroma]
     var channels: List[ChromaChannel]
-    var mask_envs: List[ASREnv]
+    var mask_envs: List[ASRLin]
     var mask_bools: List[Bool]
     var medal_stand: List[Int]
 
@@ -1289,11 +1290,11 @@ struct ChromaSusWindow[n_chroma: Int](FFTProcessable):
         # self.lag_chroma = Lags[Self.n_chroma](world,0.1)
         self.audio_lag_chroma = Lags[Self.n_chroma](world,0.1)
 
-        self.mask_envs = List[ASREnv](capacity=Self.n_chroma)
+        self.mask_envs = List[ASRLin](capacity=Self.n_chroma)
         self.channels = List[ChromaChannel](capacity=Self.n_chroma)
         comptime for i in range(Self.n_chroma):
             self.channels.append(ChromaChannel(world, materialize[Self.base_midis[i]]()))
-            self.mask_envs.append(ASREnv(world))
+            self.mask_envs.append(ASRLin(world[].sample_rate, 0.03))
 
     def set_lag_times(mut self, lag_time: Float64):
         self.lag_chroma.set_lag_time(lag_time)
@@ -1355,12 +1356,12 @@ struct ChromaSusWindow[n_chroma: Int](FFTProcessable):
             # for i in range(Self.n_chroma):
             #     ii: Int = self.modified_ordinal[i]
             #     sig = self.channels[i].next_legacy(midi_offset, chan=ii)
-            #     menv = self.mask_envs[i].next(0.03,1,0.03,self.mask_bools[i])
+            #     menv = self.mask_envs[i].next(self.mask_bools[i])
             #     out += sig * menv * self.audio_lag_chroma[i]
         else:
             for i in range(Self.n_chroma):
                 sig = self.channels[i].next(midi_offset, medal=self.medal_stand[i])
-                menv = self.mask_envs[i].next(0.03,1,0.03,self.mask_bools[i])
+                menv = self.mask_envs[i].next(self.mask_bools[i])
                 out += sig * menv * self.audio_lag_chroma[i]
         return out
 
@@ -1597,7 +1598,7 @@ struct Looper(Modulable):
     var world: World
     var buffer: SIMDCircleBuffer[2,Self.interp]
     var recording: BoolControl
-    var recording_env: ASREnv
+    var recording_env: ASRLin
     var seconds_timer: SecondsTimer
     var phasor: Phasor[]
     var rate: Float64Control
@@ -1610,7 +1611,7 @@ struct Looper(Modulable):
         self.world = world
         self.buffer = SIMDCircleBuffer[2,Self.interp](self.world, Self.bufdur)
         self.recording = BoolControl(False)
-        self.recording_env = ASREnv(self.world)
+        self.recording_env = ASRLin(self.world[].sample_rate,0.03)
         self.seconds_timer = SecondsTimer(self.world)
         self.phasor = Phasor[](self.world)
         self.rate = Float64Control(1.0, 0.25, 4.0, 2)
@@ -1621,7 +1622,7 @@ struct Looper(Modulable):
         if self.random_rate.v:
             self.rate.v = exprand(0.25, 4.0)
 
-        rec_env = self.recording_env.next(0.03,1,0.03,self.recording.v)
+        rec_env = self.recording_env.next(self.recording.v)
 
         dur_secs = self.seconds_timer.next(rec_env > 0.0) + Self.epsilon
 
@@ -1643,7 +1644,7 @@ struct PShiftDel(Modulable):
     var world: World
     var pink_noise: PinkNoise[2]
     var input_gate: BoolControl
-    var input_gate_env: ASREnv
+    var input_gate_env: ASRLin
     var fb: MFloat[2]
     var delay: Delay[2,Self.interp]
     var delay_time: LagFloat64Control
@@ -1659,7 +1660,7 @@ struct PShiftDel(Modulable):
         self.world = world
         self.pink_noise = PinkNoise[2]()
         self.input_gate = BoolControl(False)
-        self.input_gate_env = ASREnv(self.world)
+        self.input_gate_env = ASRLin(self.world[].sample_rate, 0.03)
         self.fb = 0.0
         self.delay = Delay[2,Self.interp](self.world, Self.max_delay)
         self.delay_time = LagFloat64Control(self.world,0.1, 0.03, 0.025, Self.max_delay, 2)
@@ -1669,7 +1670,7 @@ struct PShiftDel(Modulable):
         self.dctrap = DCTrap[2](self.world)
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
-        dry = input * self.input_gate_env.next(0.03, 1.0, 0.03, self.input_gate.v)
+        dry = input * self.input_gate_env.next(self.input_gate.v)
         dry = dry + (self.pink_noise.next() * Self.neg70db)
         delay = dry + self.fb
         delay = self.delay.next(tanh(delay), self.delay_time.next())
