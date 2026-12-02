@@ -2057,7 +2057,7 @@ class MLPPanel(StateSaver,QGroupBox):
 
 class Instrument(StateSaver):
 
-    def __init__(self, load_path=None, input_device: Optional[str] = "default", output_device: Optional[str] = "default", test_input_file: Optional[str] = None):
+    def __init__(self, load_path=None, input_device: Optional[str] = "default", output_device: Optional[str] = "default", test_input_file: Optional[str] = None, starting_volume = -130.0):
 
         super().__init__()
 
@@ -2150,12 +2150,13 @@ class Instrument(StateSaver):
             mmm_audio=self.mmm_audio,
             hid_manager=self.hid_manager,
             spec=ControlSpec(voldata["min"], voldata["max"], voldata["exponent"]),
-            default=voldata["default"],
+            # default=voldata["default"],
+            default=starting_volume,
             callback=lambda v: self.mmm_audio.send_float("instrument.vol", v),
             assign_button=True,
             orientation=Qt.Vertical,
             gui_id="instrument.vol",
-            software_boot_override = -130.0,
+            # software_boot_override = -130.0,
             is_state_settable=False,
             dtype=float,
             requires_stickiness=True
@@ -2448,6 +2449,7 @@ def main():
     parser.add_argument("-o","--output-device", type=str, default="default", help="Audio output device name (default: 'default')")
     parser.add_argument("--print-devices", action="store_true", help="Print available audio devices and exit")
     parser.add_argument("--test-input-file","-tif", type=str, help="Path to a test input audio file to use instead of live audio input")
+    parser.add_argument("--starting-volume",type=float,help="Main setting for when the software boots up.",default=-130.0)
     args = parser.parse_args()
 
     if args.print_devices:
@@ -2464,7 +2466,8 @@ def main():
         input_device=args.input_device,
         output_device=args.output_device,
         load_path=args.load,
-        test_input_file=args.test_input_file
+        test_input_file=args.test_input_file,
+        starting_volume=args.starting_volume
         )
 
 if __name__ == "__main__":

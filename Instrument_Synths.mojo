@@ -630,7 +630,7 @@ struct SpectralSmear(Modulable):
 
             self.poly.values_trig(self.floats_to_pass)
         
-        out = self.poly.next()
+        var out = self.poly.next()
     
         return out
 
