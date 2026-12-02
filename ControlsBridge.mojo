@@ -2,7 +2,7 @@ from mmm_audio import *
 from std.python import PythonObject, Python, ConvertibleFromPython
 from std.python.bindings import PythonModuleBuilder
 from std.reflection import *
-from std.sys.intrinsics import _type_is_eq
+# from std.sys.intrinsics import _type_is_eq
 from instrument.Instrument import *
 from instrument.Instrument_Synths import *
 from instrument.SpearPlayer_Module import *
@@ -76,7 +76,7 @@ def get_controls() -> PythonObject:
         get_controls_from_struct(softclip, dict["modules"])
         hardclip = HardClip(w)
         get_controls_from_struct(hardclip, dict["modules"])
-        tanh = Tanh(w)
+        var tanh = Tanh(w)
         get_controls_from_struct(tanh, dict["modules"])
 
         # order that the modules are listed in the Instrument fields
@@ -95,19 +95,20 @@ def get_module_order_from_Instrument(dict: PythonObject) raises:
     dict["module_order"] = Python.list()
 
     comptime for i in range(reflect[Instrument].field_count()):
-        typename: String = reflect[types[i]].name()
+        var typename: String = reflect[types[i]].name()
         if typename.__contains__("ModuleWrapper"):
-            sub = typename.split("Instrument_Synths.")
-            idx = sub.__len__() - 1
-            last = sub[idx]
-            name = last.split(", ")[0]
+            var sub = typename.split("Instrument_Synths.")
+            var idx = sub.__len__() - 1
+            var last = sub[idx]
+            var name = last.split(", ")[0]
             dict["module_order"].append(name)
 
 def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises:
     comptime types = reflect[T].field_types()
     comptime names = reflect[T].field_names()
     comptime structname = reflect[T].base_name()
-    dict = Python.dict()
+    
+    var dict = Python.dict()
     dict["params"] = Python.list()
 
     comptime if conforms_to(T, Modulable):
@@ -117,10 +118,10 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
         dict["namespace"] = None
 
     comptime for i in range(reflect[T].field_count()):
-        name = materialize[names[i]]()
+        var name = materialize[names[i]]()
 
         # if _type_is_eq[types[i], Float32Control]():
-        #     ref fp = __struct_field_ref(i, stru)
+        #     ref fp = reflect[T].field_ref[i](stru)
         #     ref fp_param = rebind[Float32Control](fp)
         #     if fp_param.include_in_gui:
         #         pdict = Python.dict()
@@ -132,11 +133,11 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
         #         pdict["exponent"] = fp_param.exponent
         #         dict["params"].append(pdict)
 
-        if _type_is_eq[types[i], Float64Control]():
-            ref fp = __struct_field_ref(i, stru)
+        comptime if types[i] == Float64Control:
+            ref fp = reflect[T].field_ref[i](stru)
             ref fp_param = rebind[Float64Control](fp)
             if fp_param.include_in_gui:
-                pdict = Python.dict()
+                var pdict = Python.dict()
                 pdict["name"] = name
                 pdict["type"] = "float"
                 pdict["default"] = fp_param.v
@@ -145,11 +146,11 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 pdict["exponent"] = fp_param.exponent
                 dict["params"].append(pdict)
         
-        elif _type_is_eq[types[i], LagFloat64Control]():
-            ref fp = __struct_field_ref(i, stru)
+        elif types[i] == LagFloat64Control:
+            ref fp = reflect[T].field_ref[i](stru)
             ref fp_param = rebind[LagFloat64Control](fp)
             if fp_param.float64control.include_in_gui:
-                pdict = Python.dict()
+                var pdict = Python.dict()
                 pdict["name"] = name
                 pdict["type"] = "float"
                 pdict["default"] = fp_param.float64control.v
@@ -158,8 +159,8 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 pdict["exponent"] = fp_param.float64control.exponent
                 dict["params"].append(pdict)
 
-        elif _type_is_eq[types[i], IntControl]():
-            ref ip = __struct_field_ref(i, stru)
+        elif types[i] == IntControl:
+            ref ip = reflect[T].field_ref[i](stru)
             ref ip_param = rebind[IntControl](ip)
             if ip_param.include_in_gui:
                 pdict = Python.dict()
@@ -170,8 +171,8 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 pdict["max"] = ip_param.max
                 dict["params"].append(pdict)
 
-        elif _type_is_eq[types[i], BoolControl]():
-            ref bp = __struct_field_ref(i, stru)
+        elif types[i] == BoolControl:
+            ref bp = reflect[T].field_ref[i](stru)
             ref bp_param = rebind[BoolControl](bp)
             if bp_param.include_in_gui:
                 pdict = Python.dict()
@@ -180,8 +181,8 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 pdict["default"] = bp_param.v
                 dict["params"].append(pdict)
 
-        elif _type_is_eq[types[i], TrigControl]():
-            ref tp = __struct_field_ref(i, stru)
+        elif types[i] == TrigControl:
+            ref tp = reflect[T].field_ref[i](stru)
             ref tp_param = rebind[TrigControl](tp)
             if tp_param.include_in_gui:
                 pdict = Python.dict()
@@ -190,8 +191,8 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 pdict["default"] = tp_param.v
                 dict["params"].append(pdict)
 
-        elif _type_is_eq[types[i], EnvBoolControl]():
-            ref ebp = __struct_field_ref(i, stru)
+        elif types[i] == EnvBoolControl:
+            ref ebp = reflect[T].field_ref[i](stru)
             ref ebp_param = rebind[EnvBoolControl](ebp)
             if ebp_param.boolcontrol.include_in_gui:
                 pdict = Python.dict()
@@ -201,7 +202,7 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
                 dict["params"].append(pdict)
 
         # elif _type_is_eq[types[i], KeyboardControl]():
-        #     ref kbp = __struct_field_ref(i, stru)
+        #     ref kbp = reflect[T].field_ref[i](stru)
         #     ref kbp_param = rebind[KeyboardControl](kbp)
         #     if kbp_param.include_in_gui:
         #         pdict = Python.dict()
@@ -210,7 +211,7 @@ def get_controls_from_struct[T: AnyType](stru: T, maindict: PythonObject) raises
         #         pdict["default_note"] = kbp_param.note
         #         dict["params"].append(pdict)
     
-    basename_py = Python.str(structname)
+    var basename_py = Python.str(structname)
     maindict[basename_py] = dict
 
 @export

@@ -5,7 +5,7 @@ from instrument.SuperSaws_Module import *
 from instrument.MatrixMixer_module import *
 from instrument.ControlsHandler_module import *
 from std.reflection import *
-from std.sys.intrinsics import _type_is_eq
+# from std.sys.intrinsics import _type_is_eq
 
 comptime neg130db = dbamp(-130.0)
 
@@ -311,44 +311,44 @@ struct ControlsRegistry(Movable,Copyable):
             #     ref fpr = rebind[Float32Control](fp)
             #     self.float32control_dict[name] = UnsafePointer[mut=True,Float32Control,MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=fpr)))
             
-            if _type_is_eq[types[i], Float64Control]():
-                name = namespace + "." + String(materialize[names[i]]())
+            comptime if types[i] == Float64Control:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref fp = __struct_field_ref(i, host)
                 ref fpr = rebind[Float64Control](fp)
                 self.float64control_dict[name] = UnsafePointer[mut=True,Float64Control,MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=fpr)))
             
-            elif _type_is_eq[types[i], LagFloat64Control]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == LagFloat64Control:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref lfp = __struct_field_ref(i, host)
                 ref lfpr = rebind[LagFloat64Control](lfp)
                 self.float64control_dict[name] = UnsafePointer[mut=True,Float64Control,MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=lfpr.float64control)))
             
-            elif _type_is_eq[types[i], IntControl]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == IntControl:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref ip = __struct_field_ref(i, host)
                 ref ipr = rebind[IntControl](ip)
                 self.int_dict[name] = UnsafePointer[Int,MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=ipr)))
             
-            elif _type_is_eq[types[i], BoolControl]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == BoolControl:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref bp = __struct_field_ref(i, host)
                 ref bpr = rebind[BoolControl](bp)
                 self.bool_dict[name] = UnsafePointer[Bool, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=bpr.v)))
 
-            elif _type_is_eq[types[i], EnvBoolControl]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == EnvBoolControl:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref ebp = __struct_field_ref(i, host)
                 ref ebpr = rebind[EnvBoolControl](ebp)
                 self.bool_dict[name] = UnsafePointer[Bool, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=ebpr.boolcontrol.v)))
             
-            elif _type_is_eq[types[i], TrigControl]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == TrigControl:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref tp = __struct_field_ref(i, host)
                 ref tpr = rebind[TrigControl](tp)
                 self.trig_dict[name] = UnsafePointer[Bool, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=tpr.v)))
             
-            elif _type_is_eq[types[i], TrigControl]():
-                name = namespace + "." + String(materialize[names[i]]())
+            elif types[i] == TrigControl:
+                var name = namespace + "." + String(materialize[names[i]]())
                 ref tp = __struct_field_ref(i, host)
                 ref tpr = rebind[TrigControl](tp)
                 self.trig_dict[name] = UnsafePointer[Bool, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=tpr.v)))

@@ -118,7 +118,7 @@ struct SpearFrames(Copyable,Movable):
 
             # Write-time is not critical; encode payload in little-endian Float64 bytes.
             var payload = List[UInt8]()
-            payload.resize(new_size=len(self.data) * 8, value=0)
+            payload.resize(length=len(self.data) * 8, fill=0)
             var out_idx = 0
             for i in range(len(self.data)):
                 var bits = bitcast[DType.uint64](self.data[i])
@@ -153,7 +153,7 @@ struct SpearFrames(Copyable,Movable):
             var out = SpearFrames(num_frames=num_frames, num_channels=num_channels)
 
             # Fast path: read payload directly into preallocated Float64 storage.
-            var payload_span = Span[origin=MutAnyOrigin](ptr=out.data.unsafe_ptr(), length=len(out.data))
+            var payload_span = Span[T=Float64,origin=origin_of(out.data)](unsafe_ptr=out.data.unsafe_ptr(), length=len(out.data))
             var bytes_read = f.read(payload_span)
             var expected_bytes = len(out.data) * 8
             if bytes_read != expected_bytes:

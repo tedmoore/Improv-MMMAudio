@@ -703,24 +703,25 @@ struct SampleSpace(Modulable):
         return self.namespace
 
     def update_nearest(mut self):
-        try:
-            self.kdtree.n_nearest(Span[origin=MutAnyOrigin](ptr=self.inputxy.unsafe_ptr(), length=len(self.inputxy)), 2, self.results)
-            nearest_idx0 = self.results[0].idx
-            nearest_idx1 = self.results[1].idx
-            # start for 0
-            self.start_frame_num_frames[0][0] = self.data.start_frame_num_frames[nearest_idx0][0]
-            # start for 1
-            self.start_frame_num_frames[0][1] = self.data.start_frame_num_frames[nearest_idx1][0]
-            # num for 0
-            self.start_frame_num_frames[1][0] = self.data.start_frame_num_frames[nearest_idx0][1]
-            # num for 1
-            self.start_frame_num_frames[1][1] = self.data.start_frame_num_frames[nearest_idx1][1]
-        except e:
-            print("SampleSpace::update_nearest " + String(e))
+        pass
+        # try:
+        #     self.kdtree.n_nearest(Span[mut=True,T=Float32,origin=MutUntrackedOrigin](unsafe_ptr=self.inputxy.unsafe_ptr(), length=len(self.inputxy)), 2, self.results)
+        #     var nearest_idx0 = self.results[0].idx
+        #     var nearest_idx1 = self.results[1].idx
+        #     # start for 0
+        #     self.start_frame_num_frames[0][0] = self.data.start_frame_num_frames[nearest_idx0][0]
+        #     # start for 1
+        #     self.start_frame_num_frames[0][1] = self.data.start_frame_num_frames[nearest_idx1][0]
+        #     # num for 0
+        #     self.start_frame_num_frames[1][0] = self.data.start_frame_num_frames[nearest_idx0][1]
+        #     # num for 1
+        #     self.start_frame_num_frames[1][1] = self.data.start_frame_num_frames[nearest_idx1][1]
+        # except e:
+        #     print("SampleSpace::update_nearest " + String(e))
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
 
-        trig: Bool = False
+        var trig: Bool = False
         if self.ch.notify_update(self.xstring, self.posx.v):
             self.inputxy[0] = Float32(self.posx.v)
             trig = True
@@ -731,11 +732,11 @@ struct SampleSpace(Modulable):
         if trig:
             self.update_nearest()
 
-        dur_sec: MFloat[2] = self.start_frame_num_frames[1] / self.buf.sample_rate
-        phs: MFloat[2] = self.phasor.next(self.rate.v / dur_sec)
-        f_idx: MFloat[2] = self.start_frame_num_frames[0] + (phs * self.start_frame_num_frames[1])
+        var dur_sec: MFloat[2] = self.start_frame_num_frames[1] / self.buf.sample_rate
+        var phs: MFloat[2] = self.phasor.next(self.rate.v / dur_sec)
+        var f_idx: MFloat[2] = self.start_frame_num_frames[0] + (phs * self.start_frame_num_frames[1])
 
-        out = MFloat[2](0.0)
+        var out = MFloat[2](0.0)
         for i in range(2):
             out[i] = SpanInterpolator.read[1,Interp.cubic,False](self.world,self.buf.data[0],f_idx[i])
 
@@ -1670,11 +1671,11 @@ struct PShiftDel(Modulable):
         self.dctrap = DCTrap[2](self.world)
 
     def next(mut self, mut cr: ControlsRegistry, input: MFloat[2]) -> MFloat[2]:
-        dry = input * self.input_gate_env.next(self.input_gate.v)
+        var dry = input * self.input_gate_env.next(self.input_gate.v)
         dry = dry + (self.pink_noise.next() * Self.neg70db)
-        delay = dry + self.fb
+        var delay = dry + self.fb
         delay = self.delay.next(tanh(delay), self.delay_time.next())
-        delay = self.pshift.next(in_sig=delay, grain_dur=0.12231220585509, pitch_ratio=2 ** (self.pitch_shift.v / 12.0))
+        delay = self.pshift.next(in_sig=delay, grain_dur=0.12231220585509, pitch_ratio=2.0 ** (self.pitch_shift.v / 12.0))
         delay = self.dctrap.next(delay)
         self.fb = delay * dbamp(self.feedback.next())
         delay = tanh(delay)
